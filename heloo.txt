@@ -1,0 +1,271 @@
+Storage Virtualization
+
+ vm -> settings -> storage -> controller : SATA -> add hard disk -> select VDI -> SAVE 
+
+sudo -s
+apt install lvm2
+fdisk -l
+pvcreate /dev/sdb
+vgcreate cloud-vg /dev/sdb
+lvcreate -L 10G -n data cloud-vg
+mkfs.ext4 /dev/cloud-vg/data
+mkdir /mnt/data
+mount /dev/cloud-vg/data /mnt/data
+df -h
+lvresize --size +1G cloud-vg/data
+resize2fs /dev/mapper/cloud--vg-data
+df -h
+
+Linux Bridge
+
+sudo -s
+apt install bridge-utils
+brctl addbr br0(bridge_name)
+ifconfig (note ip and interface-h) eg : h -> enp0s3
+brctl addif br0 h
+ifconfig h 0
+ifconfig br0 ip netmask 255.255.255.0
+route add default gw ip dev br0
+route -n
+brctl show
+
+Openswitch
+
+sudo apt update
+sudo apt install openvswitch-switch -y
+sudo ifconfig ( Note: interface-h)
+sudo systemctl start openvswitch-switch
+sudo systemctl enable openvswitch-switch
+sudo ovs-vsctl add-br ovs-br0
+sudo ovs-vsctl add-port ovs-br0 h
+sudo ovs-vsctl show
+
+
+Hyper -v
+
+go to turn windows feature on or off and search for hyper -v , enable it
+Now search for hyper -v
+open it
+
+on right side , under actions -> click virtual switch manager (vsm)
+
+then external
+name : externalswitch
+connection type : external
+then save
+
+on left side -> right click cloud-00 -> new -> vm
+
+then -> name it 22IT124 , choose generation 1, memory 2048 , connection type :externalswitch(created one) , size:30 , choose image file : ubuntu... , then finish
+A 22IT124 vm is created now , right click on it -> connect -> try or install ubuntu -> this will open ubuntu
+
+to export
+
+create a folder in desktop "test"
+right click vm and choose export , choose the location "test"
+
+to move 
+
+on right side , under actions -> click virtual switch manager (vsm)
+
+then private
+name : privateswitch
+connection type : private
+then save
+
+create a folder in desktop "test1"
+right click vm and choose move, choose the location "test1"
+
+start-vm -Name "22IT124"
+get-vm -Name "22IT124" | select-object name,state,status
+export-vm -Name "22IT124" -Path "...."
+
+VM-VM Ping
+Both vm network : bridged 
+Kali
+ip a
+
+
+Ubuntu
+ifconfig
+ping kali_ip
+
+
+Kali
+ping ubuntu_ip
+
+
+################################################################
+
+
+VM-Native Ping    (VM-Host ping)
+Set vm to host only adapter in network (Network setting)
+
+
+Windows (Native or Host)
+ipconfig
+
+
+Ubuntu
+ifconfig
+ping window_ip
+
+
+Windows
+ping ubuntu_ip
+
+vm-vm ping
+
+vm1 - create and go to settings -> network -> adapter 1 -> host only and adapter 2 -> NAT
+
+once u have created vm1 , for vm2 just clone it
+
+
+vm1                                                             vm2
+
+ip a(ip1)                                                       ip a(ip2)
+ping ip2                                                        ping ip1
+
+(ssh - file sharing)
+
+sudo apt update                                                 sudo apt update
+sudo apt install openssh-server -y                              sudo apt install openssh-server -y
+sudo systemctl start ssh                                        sudo systemctl start ssh
+sudo systemctl status ssh                                       sudo systemctl status ssh
+nano file.txt ( add any contents in the file ctl+s and ctl+x)   whoami - (username eg:tce)
+scp tce@ip2:/home/tce                                           cat file.txt
+
+Shared Folder
+1. Vm settings -> shared folder (Choose the folder path form host)
+2.  Start vm
+3. Devices -> Insert guest addition cd
+4. Click run
+5. Done
+
+
+################################################################
+
+
+NFS File share
+Both machine should be in bridged (Network settings)
+Kali
+sudo apt update
+sudo apt install nfs-kernel-server
+sudo mkdir /mnt/shared
+cd /mnt/shared
+nano ishu.txt
+sudo chown nobody:nogroup /mnt/shared
+sudo nano /etc/exports
+
+
+Cpy & paste
+/mnt/shared ubuntu_ip(rw,sync,no_subtree_check)   (ifconfig in ubuntu)
+Ctrl+x
+
+sudo systemctl restart nfs-kernel-server
+
+
+Ubuntu
+sudo apt update
+sudo install nfs-common
+sudo -i
+mkdir /mnt/shared
+sudo mount kali_ip:/mnt/shared /mnt/shared   (ip a in kali)
+
+
+cd mnt/shared
+ls -> u shld be able to see the files 
+
+
+################################################################
+
+Cold migration
+
+open a vm , create any file (file1.txt) and shutdown it
+choose the vm , in left side -> click file -> click export appliance -> choose vm 
+then in format settings -> choose your path -> keep as ova file -> also click include all iso images
+then finish
+(exported)
+
+to import
+
+choose the vm , in left side -> click file -> click import appliance
+choose the path of ova file then import..
+
+Xenserver
+
+Open xenserver and add server
+Enter IP address of the server ,enter username and password -> Click yes
+After connecting ,Right click on the server and choose new VM
+Choose the template.( Ubuntu Precise pangolin 12.04 (64-bit)
+Enter the name of your VM.
+Choose the ISO.(ubuntu...)
+Select the home server.(currently working one)
+Choose the no.of cpu,memory,storage,network or leave it as default
+Click create now.
+We can see that the VM is created in the server.
+
+
+Now to migrate the VM ,right click on the VM and click Move VM.
+Select the storage repository to move the VM and click move ( chose another repository to move)
+Now our VM has been moved.
+
+
+KVM INSTALLATION
+Machine has to be in NAT
+
+
+egrep -c 'vmx' /proc/cpuinfo
+egrep -c 'svm' /proc/cpuinfo
+egrep -c 'lm' /proc/cpuinfo
+uname -a
+sudo apt-get install qemu-kvm
+sudo apt-get install libvirt-bin
+sudo apt-get install bridge-utils qemu-system virt-manager
+sudo nano /etc/libvirt/libvirtd.conf
+Copy paste
+listen_addr = "0.0.0.0"
+unix_sock_group = "libvirt"
+unix_sock_ro_perms = "0777"
+unix_sock_rw_perms = "0777"
+unix_sock_dir = "/var/run/libvirt"
+auth_unix_ro = "none"
+auth_unix_rw = "none"
+
+
+
+
+virsh list
+virsh
+
+
+sudo systemctl status libvirtd
+sudo usermod -aG libvirt $USER
+sudo reboot
+groups
+
+
+Search virtual machine manager
+Connect download proceed
+
+
+Right click on qemu -> new
+Download ubuntu 16.04 
+Frwd
+Storage -> manage (qemu-img create -f qcow2 ubuntu_vm.qcow2 10G)
+
+
+
+KVM - Create image from ISO, Image resizing and Image creation
+qemu-img create -f qcow2 ubuntu_vm.qcow2 10G
+qemu-img resize ubuntu_vm.qcow2 +10G
+qemu-img convert -O vdi ubuntu_vm.qcow2 ubuntu_vm.vdi -p
+
+
+################################################################
+
+
+
+
+
+
